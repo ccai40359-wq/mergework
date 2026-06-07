@@ -172,25 +172,31 @@ def bounty_awards_to_dict(session: Session, bounty_id: int) -> list[dict[str, An
 
 def bounty_list_summary(bounties: list[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate visible bounty rows into capacity totals."""
-    open_awards = sum(int(bounty["awards_remaining"]) for bounty in bounties)
+    bounty_capacity = [
+        (
+            bounty,
+            int(bounty["awards_remaining"]),
+            _effective_awards_from_payload(bounty),
+        )
+        for bounty in bounties
+    ]
+    open_awards = sum(awards_remaining for _, awards_remaining, _ in bounty_capacity)
     open_pool_microunits = sum(
-        _bounty_reward_microunits(bounty) * int(bounty["awards_remaining"]) for bounty in bounties
+        _bounty_reward_microunits(bounty) * awards_remaining
+        for bounty, awards_remaining, _ in bounty_capacity
     )
     effective_open_awards = sum(
-        int(bounty.get("effective_awards_remaining", bounty["awards_remaining"]))
-        for bounty in bounties
+        effective_awards_remaining for _, _, effective_awards_remaining in bounty_capacity
     )
     effective_open_pool_microunits = sum(
-        _bounty_reward_microunits(bounty) * _effective_awards_from_payload(bounty)
-        for bounty in bounties
+        _bounty_reward_microunits(bounty) * effective_awards_remaining
+        for bounty, _, effective_awards_remaining in bounty_capacity
     )
     availability_state_counts: dict[str, int] = {}
     pending_payout_awards = 0
     reduced_capacity_bounties = 0
     effectively_unavailable_bounties = 0
-    for bounty in bounties:
-        awards_remaining = int(bounty["awards_remaining"])
-        effective_awards_remaining = int(bounty.get("effective_awards_remaining", awards_remaining))
+    for bounty, awards_remaining, effective_awards_remaining in bounty_capacity:
         availability_state = str(bounty.get("availability_state", bounty.get("status", "unknown")))
         availability_state_counts[availability_state] = (
             availability_state_counts.get(availability_state, 0) + 1

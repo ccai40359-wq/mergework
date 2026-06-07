@@ -506,3 +506,37 @@ def test_wallet_transfer_serializer_normalizes_aware_timestamp() -> None:
         wallet_transfer_to_dict(transfer)["created_at"]
         == datetime(2026, 5, 25, 9, 30, tzinfo=UTC).replace(tzinfo=None).isoformat()
     )
+
+
+def test_bounty_list_summary_reuses_capacity_values_for_totals() -> None:
+    summary = bounty_list_summary(
+        [
+            {
+                "status": "open",
+                "reward_mrwk": "2",
+                "awards_remaining": 3,
+                "effective_awards_remaining": 1,
+                "pending_payout_awards": 2,
+                "availability_state": "pending_payouts_partial",
+            },
+            {
+                "status": "open",
+                "reward_mrwk": "5",
+                "awards_remaining": 1,
+                "effective_awards_remaining": 0,
+                "availability_state": "pending_close",
+            },
+        ]
+    )
+
+    assert summary["open_awards"] == 4
+    assert summary["open_pool_mrwk"] == "11"
+    assert summary["effective_open_awards"] == 1
+    assert summary["effective_open_pool_mrwk"] == "2"
+    assert summary["availability_state_counts"] == {
+        "pending_payouts_partial": 1,
+        "pending_close": 1,
+    }
+    assert summary["pending_payout_awards"] == 2
+    assert summary["reduced_capacity_bounties"] == 2
+    assert summary["effectively_unavailable_bounties"] == 1
